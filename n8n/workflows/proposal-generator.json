@@ -1,0 +1,607 @@
+{
+  "name": "Proposal Generator (Multipart -> OpenAI -> Notion)",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook - Generate Proposal",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1900,
+        120
+      ],
+      "webhookId": "44f92f47-7a91-4ac2-a44c-7736a911f028",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "proposals/generate",
+        "responseMode": "lastNode",
+        "options": {
+          "binaryData": true
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Code - Validate & Normalize Inputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1660,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const item = $input.item;\nconst incoming = item.json ?? {};\nconst source = (incoming.body && typeof incoming.body === 'object') ? incoming.body : incoming;\nconst headers = incoming.headers ?? {};\n\nconst requiredSecret = $env.PROPOSAL_SHARED_SECRET || '';\nconst providedSecret = String(headers['x-proposal-shared-secret'] || headers['X-Proposal-Shared-Secret'] || '').trim();\n\nconst withError = (code, message) => [{\n  json: { error: { code, message } },\n  binary: item.binary || {}\n}];\n\nif (requiredSecret && providedSecret !== requiredSecret) {\n  return withError('UNAUTHORIZED', 'Invalid shared secret.');\n}\n\nconst transcriptNotes = String(source.transcriptNotes || source.transcript || source.prompt || '').trim();\nif (!transcriptNotes || transcriptNotes.length < 20 || transcriptNotes.length > 30000) {\n  return withError('INVALID_TRANSCRIPT', 'Transcript / Notes must be between 20 and 30,000 characters.');\n}\n\nconst parseJson = (value, fallback) => {\n  if (value === undefined || value === null || value === '') return fallback;\n  if (typeof value !== 'string') return value;\n  try { return JSON.parse(value); } catch { return fallback; }\n};\n\nconst mode = String(source.mode || 'quick').toLowerCase() === 'advanced' ? 'advanced' : 'quick';\nconst toolStack = parseJson(source.toolStack, ['n8n']);\nconst sectionToggles = parseJson(source.sectionToggles, {});\nconst timeline = parseJson(source.timeline, { duration: '', notes: '' });\n\nconst now = new Date();\nconst yyyy = now.getUTCFullYear();\nconst mm = String(now.getUTCMonth() + 1).padStart(2, '0');\nconst dd = String(now.getUTCDate()).padStart(2, '0');\nconst suffix = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4).padEnd(4, '0');\nconst proposalId = 'PROP-' + yyyy + mm + dd + '-' + suffix;\n\nconst input = {\n  mode,\n  client: String(source.client || '').trim(),\n  userPrompt: String(source.prompt || '').trim(),\n  transcriptNotes,\n  extraContext: String(source.extraContext || '').trim(),\n  toolStack: Array.isArray(toolStack) ? toolStack.map((v) => String(v)) : ['n8n'],\n  persona: String(source.persona || 'Solutions Architect'),\n  proposalType: String(source.proposalType || 'Implementation'),\n  detailLevel: String(source.detailLevel || 'standard'),\n  template: String(source.template || 'default-v1'),\n  advanced: {\n    sectionToggles: typeof sectionToggles === 'object' && sectionToggles ? sectionToggles : {},\n    packagesEnabled: String(source.packagesEnabled || 'false') === 'true',\n    packageTiers: Number(source.packageTiers || 3),\n    pricingModel: String(source.pricingModel || 'TBD'),\n    timeline: typeof timeline === 'object' && timeline ? timeline : { duration: '', notes: '' },\n    assumptionsEditor: String(source.assumptionsEditor || ''),\n    exclusionsEditor: String(source.exclusionsEditor || '')\n  }\n};\n\nconst titleCore = input.client || 'Client';\nconst title = titleCore + ' ' + input.proposalType + ' Proposal';\n\nreturn [{\n  json: {\n    input,\n    proposalId,\n    version: 'v1',\n    status: 'Draft',\n    title,\n    createdAt: now.toISOString(),\n    warnings: []\n  },\n  binary: item.binary || {}\n}];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "IF - Validation Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -1430,
+        120
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.error ? $json.error.code : ''}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4",
+      "name": "Code - Return Validation Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1180,
+        -40
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    error: {\n      code: $json.error.code || 'VALIDATION_ERROR',\n      message: $json.error.message || 'Validation failed.'\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "5",
+      "name": "Code - Inspect/Normalize Binary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1180,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const binary = $input.item.binary || {};\nconst binaryKeys = Object.keys(binary);\n\nconst fileManifest = binaryKeys.map((sourceBinaryKey, index) => {\n  const entry = binary[sourceBinaryKey] || {};\n  const filename = String(entry.fileName || entry.file_name || sourceBinaryKey || ('attachment-' + (index + 1)));\n  const mimeType = String(entry.mimeType || entry.mime_type || '').toLowerCase();\n  const isVisionImage = mimeType === 'image/png';\n\n  return {\n    sourceBinaryKey,\n    filename,\n    mimeType,\n    uploadPurpose: isVisionImage ? 'vision' : 'user_data',\n    isVisionImage\n  };\n});\n\nreturn [{\n  json: {\n    ...$json,\n    fileManifest,\n    binaryKeys,\n    binaryCount: binaryKeys.length\n  },\n  binary\n}];"
+      }
+    },
+    {
+      "id": "6",
+      "name": "IF - Has Files",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -940,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.binaryCount}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7",
+      "name": "Code - Explode Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -700,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const binary = $input.item.binary || {};\nconst manifest = Array.isArray($json.fileManifest) ? $json.fileManifest : [];\nif (!manifest.length) {\n  return [];\n}\n\nconst items = [];\nfor (const file of manifest) {\n  const sourceBinaryKey = String(file?.sourceBinaryKey || '');\n  if (!sourceBinaryKey || !binary[sourceBinaryKey]) {\n    continue;\n  }\n\n  items.push({\n    json: {\n      ...$json,\n      sourceBinaryKey,\n      sourceFilename: String(file?.filename || sourceBinaryKey || 'attachment'),\n      sourceMimeType: String(file?.mimeType || ''),\n      uploadPurpose: file?.uploadPurpose === 'vision' ? 'vision' : 'user_data',\n      isVisionImage: Boolean(file?.isVisionImage)\n    },\n    binary: {\n      file: binary[sourceBinaryKey]\n    }\n  });\n}\n\nreturn items;"
+      }
+    },
+    {
+      "id": "8",
+      "name": "HTTP - Upload File to OpenAI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -460,
+        120
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/files",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{\"Bearer \" + $env.OPENAI_API_KEY}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "purpose",
+              "value": "={{$json.uploadPurpose || \"user_data\"}}"
+            }
+          ]
+        },
+        "sendBinaryData": true,
+        "binaryPropertyName": "file"
+      }
+    },
+    {
+      "id": "9",
+      "name": "Code - Collect File IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const uploadItems = $input.all();\nconst base = $items('Code - Inspect/Normalize Binary')[0]?.json || {};\nconst explodedItems = $items('Code - Explode Files');\nconst warnings = Array.isArray(base.warnings) ? [...base.warnings] : [];\nconst fileIds = [];\nconst containerFileIds = [];\nconst imageFileIds = [];\nconst fileManifest = [];\n\nfor (let index = 0; index < uploadItems.length; index++) {\n  const uploaded = uploadItems[index]?.json || {};\n  const source = explodedItems[index]?.json || {};\n\n  const sourceFilename = String(source.sourceFilename || source.sourceBinaryKey || ('attachment-' + (index + 1)));\n  const sourceMimeType = String(source.sourceMimeType || '');\n  const sourceBinaryKey = String(source.sourceBinaryKey || '');\n  const isVisionImage = Boolean(source.isVisionImage) || source.uploadPurpose === 'vision' || sourceMimeType === 'image/png';\n\n  if (typeof uploaded.id === 'string' && uploaded.id.length > 0) {\n    const fileId = uploaded.id;\n    fileIds.push(fileId);\n\n    if (isVisionImage) {\n      imageFileIds.push(fileId);\n    } else {\n      containerFileIds.push(fileId);\n    }\n\n    fileManifest.push({\n      fileId,\n      filename: sourceFilename,\n      mimeType: sourceMimeType,\n      sourceBinaryKey\n    });\n    continue;\n  }\n\n  if (uploaded.error) {\n    const message = typeof uploaded.error === 'object'\n      ? (uploaded.error.message || uploaded.error.description || JSON.stringify(uploaded.error))\n      : String(uploaded.error);\n    warnings.push('File upload failed for \"' + sourceFilename + '\": ' + message);\n  } else {\n    warnings.push('File upload failed for \"' + sourceFilename + '\".');\n  }\n}\n\nreturn [{\n  json: {\n    ...base,\n    fileIds,\n    containerFileIds,\n    imageFileIds,\n    fileManifest,\n    warnings\n  }\n}];"
+      }
+    },
+    {
+      "id": "10",
+      "name": "Code - Set Empty File IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -700,
+        360
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$json,\n    fileIds: [],\n    containerFileIds: [],\n    imageFileIds: [],\n    fileManifest: [],\n    warnings: Array.isArray($json.warnings) ? $json.warnings : []\n  }\n}];"
+      }
+    },
+    {
+      "id": "11",
+      "name": "Code - Merge File Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const all = $input.all();\nif (!all.length) return [{ json: { error: { code: 'FILE_CONTEXT_EMPTY', message: 'File context stage returned no items.' } } }];\nreturn all.map((item) => ({ json: item.json }));"
+      }
+    },
+    {
+      "id": "12",
+      "name": "Code - Build OpenAI Generation Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const j = $json;\nif (j.error) return [{ json: j }];\n\nconst input = j.input || {};\nconst fileManifest = Array.isArray(j.fileManifest) ? j.fileManifest : [];\nconst imageFileIds = Array.isArray(j.imageFileIds) ? j.imageFileIds : [];\nconst containerFileIds = Array.isArray(j.containerFileIds) ? j.containerFileIds : [];\n\nconst systemPrompt = [\n  'You are an internal proposal generator.',\n  'Return markdown only.',\n  'Produce one cohesive response across all provided inputs and attachments.',\n  'Do not provide separate answers per file.',\n  'When citing key facts, include source filenames in brackets, e.g. [requirements.docx].',\n  'If sources conflict, include a section titled \"Conflicts and Resolution\" with: conflicting claims, source filenames, and your resolution rule.',\n  'You must include non-empty sections titled \"Assumptions\" and \"Clarifications Needed\".',\n  'Do not invent budgets, timelines, or integrations. Use TBD/ranges and clarifications when unknown.',\n  'Follow this section schema in order:',\n  '# {{proposal_title}}',\n  '## Proposal Metadata',\n  '## Executive Summary',\n  '## Client Context and Objectives',\n  '## Recommended Solution',\n  '## Scope of Work',\n  '## Delivery Plan and Timeline',\n  '## Packages (Optional)',\n  '## Pricing and Commercials',\n  '## Conflicts and Resolution',\n  '## Assumptions',\n  '## Clarifications Needed',\n  '## Risks and Dependencies',\n  '## Next Steps'\n].join('\n');\n\nconst userPromptText = String(input.userPrompt || '').trim();\nconst payloadText = [\n  'Generate a proposal from the following inputs.',\n  userPromptText ? ('User Prompt:\n' + userPromptText) : '',\n  'Proposal ID: ' + j.proposalId,\n  'Version: ' + j.version,\n  'Client: ' + (input.client || ''),\n  'Mode: ' + (input.mode || 'quick'),\n  'Transcript Notes:\n' + (input.transcriptNotes || ''),\n  'Extra Context:\n' + (input.extraContext || ''),\n  'Tool Stack: ' + JSON.stringify(input.toolStack || []),\n  'Persona: ' + (input.persona || ''),\n  'Proposal Type: ' + (input.proposalType || ''),\n  'Detail Level: ' + (input.detailLevel || ''),\n  'Template: ' + (input.template || ''),\n  'Advanced Controls: ' + JSON.stringify(input.advanced || {}),\n  'File Manifest: ' + JSON.stringify(fileManifest),\n  'Citations requirement: cite filenames for key facts in [filename.ext] format.',\n  'Conflict handling requirement: if claims conflict between files, explicitly call out the conflict and explain your resolution.'\n].filter(Boolean).join('\n\n');\n\nconst userContent = [{ type: 'input_text', text: payloadText }];\nfor (const imageFileId of imageFileIds) {\n  userContent.push({ type: 'input_image', file_id: imageFileId });\n}\n\nconst model = $env.OPENAI_MODEL || 'gpt-4.1';\nconst memoryLimit = $env.OPENAI_CODE_INTERPRETER_MEMORY || '1g';\n\nconst openaiRequestBody = {\n  model,\n  input: [\n    {\n      role: 'system',\n      content: [{ type: 'input_text', text: systemPrompt }]\n    },\n    {\n      role: 'user',\n      content: userContent\n    }\n  ],\n  temperature: 0.2\n};\n\nif (containerFileIds.length > 0) {\n  openaiRequestBody.tools = [\n    {\n      type: 'code_interpreter',\n      container: {\n        type: 'auto',\n        memory_limit: memoryLimit,\n        file_ids: containerFileIds\n      }\n    }\n  ];\n  openaiRequestBody.tool_choice = 'required';\n}\n\nreturn [{\n  json: {\n    ...j,\n    openaiRequestBody\n  }\n}];"
+      }
+    },
+    {
+      "id": "13",
+      "name": "HTTP - Generate Proposal Markdown",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        240
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/responses",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{\"Bearer \" + $env.OPENAI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{$json.openaiRequestBody}}"
+      }
+    },
+    {
+      "id": "14",
+      "name": "Code - Post-process Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const context = $items('Code - Build OpenAI Generation Request')[0]?.json || {};\nconst response = $json || {};\n\nconst fail = (code, message) => [{ json: { ...context, error: { code, message } } }];\n\nif (response.error) {\n  const msg = typeof response.error === 'object'\n    ? (response.error.message || response.error.description || JSON.stringify(response.error))\n    : String(response.error);\n  return fail('OPENAI_GENERATION_FAILED', msg || 'OpenAI generation failed.');\n}\n\nlet markdown = response.output_text || '';\nif (!markdown && Array.isArray(response.output)) {\n  const chunks = [];\n  for (const out of response.output) {\n    const content = Array.isArray(out?.content) ? out.content : [];\n    for (const c of content) {\n      if (typeof c?.text === 'string') chunks.push(c.text);\n      if (typeof c?.content === 'string') chunks.push(c.content);\n    }\n  }\n  markdown = chunks.join('\n').trim();\n}\n\nif (!markdown) {\n  return fail('EMPTY_MARKDOWN', 'OpenAI response did not include markdown text.');\n}\n\nif (!/##\\s+Conflicts and Resolution/i.test(markdown)) {\n  markdown += '\\n\\n## Conflicts and Resolution\\n- No explicit conflicts identified in provided sources.';\n}\nif (!/##\\s+Assumptions/i.test(markdown)) {\n  markdown += '\n\n## Assumptions\n1. TBD';\n}\nif (!/##\\s+Clarifications Needed/i.test(markdown)) {\n  markdown += '\n\n## Clarifications Needed\n1. TBD';\n}\n\nconst extractSectionLines = (heading) => {\n  const escapeRegex = (value) => value.replace(/[-/\\\\^$*+?.()|[\\]{}]/g, '\\\\$&');\n  const regex = new RegExp('##\\\\s+' + escapeRegex(heading) + '([\\\\s\\\\S]*?)(\\\\n##\\\\s+|$)', 'i');\n  const m = markdown.match(regex);\n  if (!m) return [];\n  return m[1]\n    .split(/\\r?\\n/)\n    .map((s) => s.trim())\n    .filter((s) => /^(-|\\d+\\.)\\s+/.test(s))\n    .map((s) => s.replace(/^(-|\\d+\\.)\\s+/, '').trim())\n    .filter(Boolean);\n};\n\nconst assumptions = extractSectionLines('Assumptions');\nconst clarifications = extractSectionLines('Clarifications Needed');\nconst clarificationsCount = clarifications.length;\n\nconst input = context.input || {};\nconst notionDbId = $env.NOTION_PROPOSALS_DB_ID || '';\nif (!notionDbId) {\n  return fail('NOTION_DB_NOT_CONFIGURED', 'NOTION_PROPOSALS_DB_ID is not configured.');\n}\n\nconst createdDate = (context.createdAt || new Date().toISOString()).slice(0, 10);\nconst title = context.title || ((input.client || 'Client') + ' Proposal');\n\nconst textObject = (content) => ({ type: 'text', text: { content: String(content).slice(0, 2000) } });\nconst chunks = (value, size = 1800) => {\n  const s = String(value);\n  const out = [];\n  for (let i = 0; i < s.length; i += size) out.push(s.slice(i, i + size));\n  return out.length ? out : [''];\n};\n\nconst inputsSummaryLines = [\n  'Proposal ID: ' + context.proposalId,\n  'Version: ' + context.version,\n  'Client: ' + (input.client || ''),\n  'Source Inputs: Transcript' + ((context.binaryCount || 0) > 0 ? ' + files' : ''),\n  'Selected Options: Tool Stack=' + JSON.stringify(input.toolStack || []) + ', Proposal Type=' + (input.proposalType || '') + ', Detail Level=' + (input.detailLevel || '') + ', Pricing Model=' + (input.advanced?.pricingModel || 'TBD'),\n  'Warnings: ' + (Array.isArray(context.warnings) && context.warnings.length ? context.warnings.join(' | ') : 'None')\n];\n\nconst notionCreatePayload = {\n  parent: { database_id: notionDbId },\n  properties: {\n    Name: {\n      title: [{ text: { content: context.proposalId + ' v1 - ' + title } }]\n    },\n    'Proposal ID': {\n      rich_text: [{ text: { content: context.proposalId } }]\n    },\n    Client: {\n      rich_text: [{ text: { content: input.client || '' } }]\n    },\n    'Created Date': {\n      date: { start: createdDate }\n    },\n    Status: {\n      select: { name: 'Draft' }\n    },\n    'Tool Stack': {\n      multi_select: (input.toolStack || []).map((name) => ({ name }))\n    },\n    'Proposal Type': {\n      select: { name: input.proposalType || 'Implementation' }\n    },\n    'Detail Level': {\n      select: { name: (input.detailLevel || 'standard').charAt(0).toUpperCase() + (input.detailLevel || 'standard').slice(1) }\n    },\n    'Current Version': {\n      checkbox: true\n    },\n    'Version Number': {\n      number: 1\n    },\n    'Clarifications Count': {\n      number: clarificationsCount\n    },\n    'Source Summary': {\n      rich_text: [{ text: { content: (context.binaryCount || 0) + ' file(s) parsed, warnings=' + (context.warnings || []).length } }]\n    }\n  },\n  children: [\n    {\n      object: 'block',\n      type: 'heading_2',\n      heading_2: { rich_text: [textObject('Inputs Summary')] }\n    },\n    ...inputsSummaryLines.map((line) => ({\n      object: 'block',\n      type: 'bulleted_list_item',\n      bulleted_list_item: { rich_text: [textObject(line)] }\n    })),\n    {\n      object: 'block',\n      type: 'heading_2',\n      heading_2: { rich_text: [textObject('Clarifications Needed')] }\n    },\n    ...(clarifications.length ? clarifications : ['TBD']).map((line) => ({\n      object: 'block',\n      type: 'numbered_list_item',\n      numbered_list_item: { rich_text: [textObject(line)] }\n    })),\n    {\n      object: 'block',\n      type: 'heading_2',\n      heading_2: { rich_text: [textObject('Assumptions')] }\n    },\n    ...(assumptions.length ? assumptions : ['TBD']).map((line) => ({\n      object: 'block',\n      type: 'numbered_list_item',\n      numbered_list_item: { rich_text: [textObject(line)] }\n    })),\n    {\n      object: 'block',\n      type: 'heading_2',\n      heading_2: { rich_text: [textObject('Proposal Markdown')] }\n    },\n    {\n      object: 'block',\n      type: 'code',\n      code: {\n        language: 'markdown',\n        rich_text: chunks(markdown).map((chunk) => textObject(chunk))\n      }\n    }\n  ]\n};\n\nreturn [{\n  json: {\n    ...context,\n    markdown,\n    clarificationsCount,\n    notionCreatePayload\n  }\n}];"
+      }
+    },
+    {
+      "id": "15",
+      "name": "IF - Processing Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        980,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.error ? $json.error.code : ''}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "16",
+      "name": "Code - Return Processing Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        120
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    error: {\n      code: $json.error.code || 'PROCESSING_ERROR',\n      message: $json.error.message || 'Request processing failed.'\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "17",
+      "name": "HTTP - Create Notion Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        360
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{\"Bearer \" + $env.NOTION_API_KEY}}"
+            },
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{$json.notionCreatePayload}}"
+      }
+    },
+    {
+      "id": "18",
+      "name": "Code - Build Final Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        360
+      ],
+      "parameters": {
+        "jsCode": "const context = $items('Code - Post-process Output')[0]?.json || {};\nconst notion = $json || {};\n\nif (notion.error || notion.object === 'error' || (typeof notion.status === 'number' && notion.status >= 400)) {\n  const message = notion?.message\n    || notion?.error?.message\n    || notion?.error?.description\n    || 'Failed to create Notion page.';\n\n  return [{\n    json: {\n      error: {\n        code: 'NOTION_WRITE_FAILED',\n        message\n      }\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    proposalId: context.proposalId,\n    version: context.version || 'v1',\n    status: context.status || 'Draft',\n    title: context.title,\n    notionUrl: notion.url || null,\n    notionPageId: notion.id || null,\n    markdown: context.markdown,\n    clarificationsCount: context.clarificationsCount || 0,\n    warnings: Array.isArray(context.warnings) ? context.warnings : []\n  }\n}];"
+      }
+    },
+    {
+      "id": "19",
+      "name": "IF - Final Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1700,
+        360
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.error ? $json.error.code : ''}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "20",
+      "name": "Code - Return Final Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        240
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    error: {\n      code: $json.error.code || 'FINAL_ERROR',\n      message: $json.error.message || 'Final response assembly failed.'\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "21",
+      "name": "Code - Return Success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1940,
+        480
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: $json }];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook - Generate Proposal": {
+      "main": [
+        [
+          {
+            "node": "Code - Validate & Normalize Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Validate & Normalize Inputs": {
+      "main": [
+        [
+          {
+            "node": "IF - Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Validation Error": {
+      "main": [
+        [
+          {
+            "node": "Code - Return Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code - Inspect/Normalize Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Inspect/Normalize Binary": {
+      "main": [
+        [
+          {
+            "node": "IF - Has Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Has Files": {
+      "main": [
+        [
+          {
+            "node": "Code - Explode Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code - Set Empty File IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Explode Files": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Upload File to OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Upload File to OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Code - Collect File IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Collect File IDs": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge File Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Set Empty File IDs": {
+      "main": [
+        [
+          {
+            "node": "Code - Merge File Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Merge File Context": {
+      "main": [
+        [
+          {
+            "node": "Code - Build OpenAI Generation Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Build OpenAI Generation Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Generate Proposal Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Generate Proposal Markdown": {
+      "main": [
+        [
+          {
+            "node": "Code - Post-process Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Post-process Output": {
+      "main": [
+        [
+          {
+            "node": "IF - Processing Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Processing Error": {
+      "main": [
+        [
+          {
+            "node": "Code - Return Processing Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP - Create Notion Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Create Notion Page": {
+      "main": [
+        [
+          {
+            "node": "Code - Build Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Build Final Response": {
+      "main": [
+        [
+          {
+            "node": "IF - Final Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Final Error": {
+      "main": [
+        [
+          {
+            "node": "Code - Return Final Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code - Return Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "proposal-generator-template"
+  },
+  "versionId": "1"
+}

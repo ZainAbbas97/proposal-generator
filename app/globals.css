@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: #000000;
+    --foreground: #ededed;
+    --card: #0a0a0a;
+    --card-foreground: #ededed;
+    --muted: #111111;
+    --muted-foreground: #a1a1aa;
+    --border: rgba(255, 255, 255, 0.1);
+    --input: rgba(255, 255, 255, 0.12);
+    --ring: rgba(139, 92, 246, 0.36);
+    --primary: #7c3aed;
+    --primary-foreground: #fafafa;
+    --secondary: #111111;
+    --secondary-foreground: #ededed;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    @apply m-0 min-h-full bg-black text-foreground antialiased;
+  }
+
+  body {
+    font-family: var(--font-body), Inter, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display), 'Space Grotesk', sans-serif;
+  }
+}
+
+@layer utilities {
+  .surface-panel {
+    @apply rounded-xl border border-white/10 bg-[#0A0A0A];
+  }
+
+  .violet-glow {
+    box-shadow:
+      0 0 0 1px rgba(139, 92, 246, 0.22),
+      0 0 30px rgba(124, 58, 237, 0.2);
+  }
+
+  .tool-chip {
+    --tool-accent: #8b5cf6;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--tool-accent) 35%, transparent),
+      0 0 26px color-mix(in srgb, var(--tool-accent) 18%, transparent);
+  }
+
+  [data-tool='clickup'] {
+    --tool-accent: #8b5cf6;
+  }
+
+  [data-tool='n8n'] {
+    --tool-accent: #ef4444;
+  }
+
+  [data-tool='hubspot'] {
+    --tool-accent: #f97316;
+  }
+
+  [data-tool='notion'] {
+    --tool-accent: #e4e4e7;
+  }
+
+  [data-tool='monday'] {
+    --tool-accent: #ec4899;
+  }
+
+  [data-tool='zoho'] {
+    --tool-accent: #a855f7;
+  }
+
+  [data-tool='zapier'] {
+    --tool-accent: #f97316;
+  }
+
+  [data-tool='make'] {
+    --tool-accent: #6366f1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

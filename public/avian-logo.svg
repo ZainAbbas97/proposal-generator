@@ -1,0 +1,12 @@
+<svg width="720" height="720" viewBox="0 0 720 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bg" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(610 98) rotate(128) scale(780)">
+      <stop stop-color="#4016CA"/>
+      <stop offset="0.5" stop-color="#031A76"/>
+      <stop offset="1" stop-color="#020913"/>
+    </radialGradient>
+  </defs>
+  <rect width="720" height="720" rx="360" fill="url(#bg)"/>
+  <path d="M168 523L340 262H438L262 523H168Z" fill="#ECECEC"/>
+  <path d="M344 332C354 304 385 262 438 262C425 315 427 367 454 419C477 463 500 494 534 523H419C390 486 369 442 344 332Z" fill="#ECECEC"/>
+</svg>
