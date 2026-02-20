@@ -54,6 +54,35 @@ type NotionQueryResponse = {
 
 const ALLOWED_STATUSES: ProposalStatus[] = ['Draft', 'Final', 'Sent'];
 
+function uniqueStrings(values: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const value of values) {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      continue;
+    }
+
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    out.push(trimmed);
+  }
+
+  return out;
+}
+
+function findProperties(properties: Record<string, NotionProperty>, names: string[]): NotionProperty[] {
+  const matchSet = new Set(names.map((name) => name.toLowerCase()));
+  return Object.entries(properties)
+    .filter(([name]) => matchSet.has(name.toLowerCase()))
+    .map(([, property]) => property);
+}
+
 function firstText(property?: NotionProperty): string {
   const titlePart = property?.title?.find((part) => typeof part?.plain_text === 'string' && part.plain_text.trim());
   if (titlePart?.plain_text) {
@@ -68,6 +97,52 @@ function firstText(property?: NotionProperty): string {
   }
 
   return '';
+}
+
+function valuesFromProperty(property?: NotionProperty): string[] {
+  if (!property) {
+    return [];
+  }
+
+  const values: string[] = [];
+
+  if (Array.isArray(property.multi_select)) {
+    values.push(
+      ...property.multi_select
+        .map((entry) => String(entry?.name || '').trim())
+        .filter(Boolean)
+    );
+  }
+
+  const selectValue = String(property.select?.name || property.status?.name || '').trim();
+  if (selectValue) {
+    values.push(selectValue);
+  }
+
+  const textValue = firstText(property);
+  if (textValue) {
+    values.push(...textValue.split(',').map((entry) => entry.trim()).filter(Boolean));
+  }
+
+  return uniqueStrings(values);
+}
+
+function readFirstValue(properties: Record<string, NotionProperty>, names: string[]): string {
+  const candidates = findProperties(properties, names);
+  for (const candidate of candidates) {
+    const values = valuesFromProperty(candidate);
+    if (values.length > 0) {
+      return values[0];
+    }
+  }
+
+  return '';
+}
+
+function readToolStack(properties: Record<string, NotionProperty>): string[] {
+  const candidates = findProperties(properties, ['Tool Stack', 'Tools', 'Tool']);
+  const values = candidates.flatMap((candidate) => valuesFromProperty(candidate));
+  return uniqueStrings(values);
 }
 
 function normalizeStatus(value: string): ProposalStatus {
@@ -143,31 +218,30 @@ function readPdfMeta(properties: Record<string, NotionProperty>): { pdfUrl: stri
 function mapNotionPage(page: NotionPage, index: number): ProposalSummary {
   const properties = page.properties || {};
   const proposalId =
-    firstText(properties['Proposal ID']) ||
-    firstText(properties.proposalId) ||
+    readFirstValue(properties, ['Proposal ID', 'proposalId']) ||
     String(page.id || `page-${index + 1}`);
   const title =
-    firstText(properties.Name) ||
-    firstText(properties.name) ||
-    firstText(properties.Title) ||
+    readFirstValue(properties, ['Name', 'Title']) ||
     `${proposalId} Proposal`;
-  const client = firstText(properties.Client) || firstText(properties.client) || 'Unknown client';
+  const client = readFirstValue(properties, ['Client', 'Company', 'Customer']) || 'Unknown client';
   const createdDate = properties['Created Date']?.date?.start || page.created_time || new Date().toISOString();
   const statusValue = properties.Status?.status?.name || properties.Status?.select?.name || '';
   const status = normalizeStatus(statusValue);
-  const toolStack =
-    Array.isArray(properties['Tool Stack']?.multi_select)
-      ? properties['Tool Stack']?.multi_select?.map((entry) => String(entry?.name || '').trim()).filter(Boolean)
-      : [];
+  const toolStack = readToolStack(properties);
   const proposalType = properties['Proposal Type']?.select?.name || 'Implementation';
   const notionUrl = String(page.url || '');
   const version = versionFromProperties(properties);
   const pdfMeta = readPdfMeta(properties);
+  const project =
+    readFirstValue(properties, ['Project', 'Project Name', 'Proposal Project']) ||
+    pdfMeta.pdfLabel ||
+    proposalType;
 
   return {
     proposalId,
     version,
     title,
+    project,
     client,
     createdDate,
     status,

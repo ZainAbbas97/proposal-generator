@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Menu } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -7,12 +8,14 @@ import { toast } from 'sonner';
 
 import { ProposalNavLinks, ProposalSidebar } from '@/components/proposal/app-nav';
 import { FileDropzone, type AttachmentItem } from '@/components/proposal/file-dropzone';
+import { PageBreadcrumbs } from '@/components/proposal/page-breadcrumbs';
 import { ToolMultiSelect } from '@/components/proposal/tool-multi-select';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import type { ProposalSummary } from '@/lib/types';
 
 type SaveState = 'saved' | 'saving';
 
@@ -20,6 +23,18 @@ type StoredSettings = {
   n8nGenerateWebhookUrl?: string;
   n8nRenderPdfWebhookUrl?: string;
   n8nRegenerateWebhookUrl?: string;
+};
+
+type RecentProposalsResponse = {
+  items: ProposalSummary[];
+  limit: number;
+};
+
+type RecentClientSuggestion = {
+  proposalId: string;
+  version: string;
+  title: string;
+  client: string;
 };
 
 function wordCount(value: string): number {
@@ -70,6 +85,7 @@ export default function QuickProposalPage() {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string>('');
+  const [recentClientSuggestions, setRecentClientSuggestions] = useState<RecentClientSuggestion[]>([]);
   const uploadActionRef = useRef<HTMLInputElement>(null);
 
   const words = useMemo(() => wordCount(transcriptNotes), [transcriptNotes]);
@@ -94,6 +110,46 @@ export default function QuickProposalPage() {
     setSaveState('saving');
     return () => clearTimeout(timer);
   }, [draftSnapshot]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadRecentClients = async (): Promise<void> => {
+      try {
+        const response = await fetch('/api/proposals/recent?limit=20', {
+          method: 'GET',
+          cache: 'no-store'
+        });
+
+        if (!response.ok) {
+          return;
+        }
+
+        const payload = (await response.json()) as Partial<RecentProposalsResponse>;
+        const rawItems = Array.isArray(payload.items) ? payload.items : [];
+        const suggestions = rawItems
+          .filter((item) => typeof item?.proposalId === 'string' && typeof item?.version === 'string')
+          .map((item) => ({
+            proposalId: String(item.proposalId),
+            version: String(item.version),
+            title: String(item.title || '').trim(),
+            client: String(item.client || '').trim()
+          }))
+          .slice(0, 10);
+
+        if (active) {
+          setRecentClientSuggestions(suggestions);
+        }
+      } catch {
+        // ignore transient suggestion fetch failures
+      }
+    };
+
+    void loadRecentClients();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const onAddFiles = (files: File[]): void => {
     const maxFiles = 5;
@@ -287,6 +343,7 @@ export default function QuickProposalPage() {
           </header>
 
           <main className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 lg:px-8">
+            <PageBreadcrumbs className="mb-4" />
             <div className="grid grid-cols-1 gap-7 lg:grid-cols-12">
               <section className="order-1 rounded-xl border border-white/10 bg-[#0A0A0A] p-5 lg:col-span-4 lg:order-2">
                 <div className="mb-3 flex items-center justify-between">
@@ -301,11 +358,44 @@ export default function QuickProposalPage() {
                 </div>
                 <Input
                   id="client"
+                  list="proposal-name-suggestions"
                   value={client}
                   onChange={(event) => setClient(event.target.value)}
                   placeholder="Client name (optional)"
                   className="border-white/10 bg-black"
                 />
+                {recentClientSuggestions.length > 0 && (
+                  <>
+                    <datalist id="proposal-name-suggestions">
+                      {Array.from(
+                        new Set(
+                          recentClientSuggestions
+                            .map((item) => item.client || item.title)
+                            .filter(Boolean)
+                        )
+                      ).map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                    <p className="mt-3 text-xs text-zinc-500">Recent clients</p>
+                    <ul className="mt-1">
+                      {recentClientSuggestions.map((item) => {
+                        const label = item.client || item.title || 'Unknown client';
+
+                        return (
+                          <li key={`${item.proposalId}-${item.version}`} className="border-b border-white/10 last:border-b">
+                            <Link
+                              href="/proposals/recent"
+                              className="block w-full py-2 text-left text-sm text-zinc-200 transition-colors hover:bg-white/5"
+                            >
+                              {label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
               </section>
 
               <section className="order-2 rounded-xl border border-white/10 bg-[#0A0A0A] p-5 lg:col-span-8 lg:order-1">

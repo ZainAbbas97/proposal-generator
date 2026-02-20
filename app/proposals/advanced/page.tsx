@@ -1,10 +1,13 @@
+'use client';
+
 import Link from 'next/link';
 
+import { SimplePageShell } from '@/components/proposal/simple-page-shell';
 import { Button } from '@/components/ui/button';
 
 export default function AdvancedProposalPage() {
   return (
-    <div className="min-h-screen bg-black px-6 py-12 text-zinc-100">
+    <SimplePageShell title="Advanced Proposal" description="Advanced controls and configuration path.">
       <div className="mx-auto max-w-3xl rounded-xl border border-white/10 bg-[#0A0A0A] p-8">
         <h1 className="text-2xl font-semibold">Advanced Proposal</h1>
         <p className="mt-3 text-sm text-zinc-400">
@@ -16,6 +19,6 @@ export default function AdvancedProposalPage() {
           </Button>
         </div>
       </div>
-    </div>
+    </SimplePageShell>
   );
 }

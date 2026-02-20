@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { ProposalNavLinks, ProposalSidebar } from '@/components/proposal/app-nav';
+import { PageBreadcrumbs } from '@/components/proposal/page-breadcrumbs';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 
@@ -46,7 +47,10 @@ export function SimplePageShell({ title, description, children }: SimplePageShel
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 lg:px-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1260px] flex-1 px-4 py-6 lg:px-8">
+            <PageBreadcrumbs className="mb-4" />
+            {children}
+          </main>
         </div>
       </div>
     </div>

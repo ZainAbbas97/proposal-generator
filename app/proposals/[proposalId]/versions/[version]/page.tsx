@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { SimplePageShell } from '@/components/proposal/simple-page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -161,98 +162,107 @@ export default function ProposalViewerPage() {
     }
   };
 
+  const shellTitle = proposal?.title || 'Proposal Viewer';
+  const shellDescription = `${pathParams.proposalId || 'Proposal'} • ${pathParams.version || 'Version'}`;
+
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Proposal Viewer</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="notice">Loading version...</p>
-        </CardContent>
-      </Card>
+      <SimplePageShell title={shellTitle} description={shellDescription}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Proposal Viewer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="notice">Loading version...</p>
+          </CardContent>
+        </Card>
+      </SimplePageShell>
     );
   }
 
   if (error || !proposal) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Proposal Viewer</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="notice error">{error || 'Proposal not found.'}</p>
-          <Button variant="outline" onClick={() => void loadVersion()}>
-            Retry
-          </Button>
-        </CardContent>
-      </Card>
+      <SimplePageShell title={shellTitle} description={shellDescription}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Proposal Viewer</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="notice error">{error || 'Proposal not found.'}</p>
+            <Button variant="outline" onClick={() => void loadVersion()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      </SimplePageShell>
     );
   }
 
   return (
-    <div className="stack">
-      <Card>
-        <CardHeader>
-          <CardTitle>{proposal.title}</CardTitle>
-          <p className="card-subtitle">
-            {proposal.client} • {formatDateTime(proposal.createdDate)}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="metadata-grid">
-            <Badge>{proposal.version}</Badge>
-            <Badge variant="muted">{proposal.proposalType}</Badge>
-            <Badge variant="muted">{proposal.detailLevel}</Badge>
-            <label className="field compact">
-              <span>Status</span>
-              <Select
-                value={proposal.status}
-                onChange={(event) => void onStatusChange(event.target.value as ProposalStatus)}
-              >
-                <option value="Draft">Draft</option>
-                <option value="Final">Final</option>
-                <option value="Sent">Sent</option>
-              </Select>
-            </label>
-          </div>
+    <SimplePageShell title={proposal.title} description={`${proposal.client} • ${proposal.version}`}>
+      <div className="stack">
+        <Card>
+          <CardHeader>
+            <CardTitle>{proposal.title}</CardTitle>
+            <p className="card-subtitle">
+              {proposal.client} • {formatDateTime(proposal.createdDate)}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="metadata-grid">
+              <Badge>{proposal.version}</Badge>
+              <Badge variant="muted">{proposal.proposalType}</Badge>
+              <Badge variant="muted">{proposal.detailLevel}</Badge>
+              <label className="field compact">
+                <span>Status</span>
+                <Select
+                  value={proposal.status}
+                  onChange={(event) => void onStatusChange(event.target.value as ProposalStatus)}
+                >
+                  <option value="Draft">Draft</option>
+                  <option value="Final">Final</option>
+                  <option value="Sent">Sent</option>
+                </Select>
+              </label>
+            </div>
 
-          <div className="chips-inline">
-            {proposal.toolStack.map((tool) => (
-              <Badge key={tool} variant="muted">
-                {tool}
-              </Badge>
-            ))}
-          </div>
+            <div className="chips-inline">
+              {proposal.toolStack.map((tool) => (
+                <Badge key={tool} variant="muted">
+                  {tool}
+                </Badge>
+              ))}
+            </div>
 
-          <div className="actions-row">
-            <Button onClick={() => void onDownloadPdf()}>Download PDF</Button>
-            <a href={proposal.notionUrl} target="_blank" rel="noreferrer">
-              <Button variant="outline">Open in Notion</Button>
-            </a>
-            <Button variant="outline" onClick={() => void onCopy()}>
-              {copyState === 'copied' ? 'Copied' : 'Copy Markdown'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+            <div className="actions-row">
+              <Button onClick={() => void onDownloadPdf()}>Download PDF</Button>
+              <a href={proposal.notionUrl} target="_blank" rel="noreferrer">
+                <Button variant="outline">Open in Notion</Button>
+              </a>
+              <Button variant="outline" onClick={() => void onCopy()}>
+                {copyState === 'copied' ? 'Copied' : 'Copy Markdown'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardContent>
-          <Tabs value={tabValue} onValueChange={(value) => setTabValue(value as 'raw' | 'rendered')} defaultValue="rendered">
-            <TabsList>
-              <TabsTrigger value="rendered">Rendered Preview</TabsTrigger>
-              <TabsTrigger value="raw">Raw Markdown</TabsTrigger>
-            </TabsList>
-            <TabsContent value="rendered">
-              <div className="markdown-preview" dangerouslySetInnerHTML={{ __html: renderedHtml }} />
-            </TabsContent>
-            <TabsContent value="raw">
-              <pre className="markdown-raw">{proposal.markdown}</pre>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-    </div>
+        <Card>
+          <CardContent>
+            <Tabs value={tabValue} onValueChange={(value) => setTabValue(value as 'raw' | 'rendered')} defaultValue="rendered">
+              <TabsList>
+                <TabsTrigger value="rendered">Rendered Preview</TabsTrigger>
+                <TabsTrigger value="raw">Raw Markdown</TabsTrigger>
+              </TabsList>
+              <TabsContent value="rendered">
+                <div className="markdown-preview" dangerouslySetInnerHTML={{ __html: renderedHtml }} />
+              </TabsContent>
+              <TabsContent value="raw">
+                <pre className="markdown-raw">{proposal.markdown}</pre>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      </div>
+    </SimplePageShell>
   );
 }

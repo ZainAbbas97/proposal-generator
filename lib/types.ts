@@ -6,6 +6,7 @@ export type ProposalSummary = {
   proposalId: string;
   version: string;
   title: string;
+  project: string;
   client: string;
   createdDate: string;
   status: ProposalStatus;
