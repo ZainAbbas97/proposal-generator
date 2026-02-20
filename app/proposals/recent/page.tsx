@@ -5,9 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { fetchJson } from '@/lib/api-client';
 import type { ProposalSummary } from '@/lib/types';
-import { useProposalSettings } from '@/lib/use-proposal-settings';
 import { formatDateTime, toErrorMessage } from '@/lib/utils';
 
 type RecentResponse = {
@@ -15,22 +13,13 @@ type RecentResponse = {
   limit: number;
 };
 
-type CompletionResponse = {
-  ok: boolean;
-  version: number;
-  updatedAt: string | null;
-};
-
-const COMPLETION_CHECK_INTERVAL_MS = 10_000;
+const RECENT_REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 
 export default function RecentProposalsPage() {
-  const settings = useProposalSettings();
   const [items, setItems] = useState<ProposalSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const loadInFlightRef = useRef(false);
-  const completionCheckInFlightRef = useRef(false);
-  const completionVersionRef = useRef<number | null>(null);
 
   const load = useCallback(async (options?: { showLoading?: boolean }): Promise<void> => {
     const showLoading = options?.showLoading ?? true;
@@ -45,8 +34,23 @@ export default function RecentProposalsPage() {
     setError(null);
 
     try {
-      const response = await fetchJson<RecentResponse>('/api/proposals/recent?limit=20', settings);
-      setItems(response.items.slice(0, 20));
+      const response = await fetch('/api/proposals/recent?limit=20', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      const contentType = response.headers.get('content-type') || '';
+      const payload = contentType.includes('application/json')
+        ? ((await response.json()) as Partial<RecentResponse> & { error?: { message?: string } })
+        : null;
+
+      if (!response.ok) {
+        const message = payload?.error?.message || `Request failed (${response.status})`;
+        throw new Error(message);
+      }
+
+      const nextItems = Array.isArray(payload?.items) ? payload.items : [];
+      setItems(nextItems.slice(0, 20));
     } catch (err) {
       setError(toErrorMessage(err));
     } finally {
@@ -55,62 +59,22 @@ export default function RecentProposalsPage() {
         setLoading(false);
       }
     }
-  }, [settings]);
-
-  const checkCompletionVersion = useCallback(async (): Promise<void> => {
-    if (completionCheckInFlightRef.current) {
-      return;
-    }
-
-    completionCheckInFlightRef.current = true;
-
-    try {
-      const response = await fetch('/api/proposals/completed', {
-        method: 'GET',
-        cache: 'no-store'
-      });
-
-      if (!response.ok) {
-        return;
-      }
-
-      const payload = (await response.json()) as Partial<CompletionResponse>;
-      const nextVersion =
-        typeof payload.version === 'number' && Number.isFinite(payload.version)
-          ? payload.version
-          : 0;
-
-      if (completionVersionRef.current === null) {
-        completionVersionRef.current = nextVersion;
-        return;
-      }
-
-      if (nextVersion > completionVersionRef.current) {
-        completionVersionRef.current = nextVersion;
-        await load({ showLoading: false });
-      }
-    } catch {
-      // Ignore transient signal errors and retry on next interval/focus.
-    } finally {
-      completionCheckInFlightRef.current = false;
-    }
-  }, [load]);
+  }, []);
 
   useEffect(() => {
     void load();
-    void checkCompletionVersion();
 
     const interval = window.setInterval(() => {
-      void checkCompletionVersion();
-    }, COMPLETION_CHECK_INTERVAL_MS);
+      void load({ showLoading: false });
+    }, RECENT_REFRESH_INTERVAL_MS);
 
     const onFocus = (): void => {
-      void checkCompletionVersion();
+      void load({ showLoading: false });
     };
 
     const onVisibility = (): void => {
       if (document.visibilityState === 'visible') {
-        void checkCompletionVersion();
+        void load({ showLoading: false });
       }
     };
 
@@ -122,7 +86,7 @@ export default function RecentProposalsPage() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [checkCompletionVersion, load]);
+  }, [load]);
 
   return (
     <div className="stack">
