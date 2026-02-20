@@ -1,0 +1,155 @@
+<html lang=\ "en\">\n
+
+<head>\n
+    <meta charset=\ "utf-8\" />\n
+    <title>Notion & Automation Operating System Setup — Born Outside</title>\n
+    <meta name=\ "viewport\" content=\ "width=device-width,initial-scale=1\" />\n
+    <style>
+            \n
+        /* Basic clean proposal styles - preserve layout semantics */
+        
+        \n body {
+            font-family: \"Helvetica Neue\", Arial, sans-serif; color: #111; margin: 36px; line-height: 1.45; }\n    header { margin-bottom: 18px; }\n    .page-title { font-size: 28px; margin: 0 0 6px 0; }\n    .subhead { color:#666; margin:0 0 18px 0; font-size:14px; }\n    h2 { font-size:18px; margin:28px 0 8px 0; border-top: 1px solid #e6e6e6; padding-top:14px; }\n    h3 { font-size:16px; margin:18px 0 6px 0; }\n    p { margin:8px 0; }\n    ul { margin:8px 0 16px 22px; }\n    table { border-collapse: collapse; width: 100%; margin: 12px 0 20px 0; }\n    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }\n    th { background:#f7f7f7; }\n    .two-col { display:flex; gap:24px; }\n    .col { flex:1; }\n    .note { font-size:13px; color:#555; margin-top:8px; }\n    .signature-table { width:100%; border-collapse:collapse; margin-top:20px; }\n    .signature-table td { border: none; padding: 18px 12px; }\n    .sig-line { border-top:1px solid #333; width:100%; height:2px; margin-top:8px; }\n    footer { margin-top:36px; font-size:13px; color:#666; border-top:1px solid #eee; padding-top:12px; }\n    .meta-hidden { display:none; }\n
+    </style>\n</head>\n
+
+<body>\n
+    <div id=\ "proposal-meta\" style=\ "display:none\">\n
+        <div id=\ "meta-client\">Client: Born Outside</div>\n
+        <div id=\ "meta-project\">Project: Notion & Automation Operating System Setup</div>\n
+        <div id=\ "meta-primary-tool\">Primary tool: Notion</div>\n </div>\n\n
+    <header>\n
+        <h1 class=\ "page-title\">Notion & Automation Operating System Setup — Born Outside</h1>\n
+        <div class=\ "subhead\">Single-source-of-truth Notion workspace + Zapier/Make automations to improve alignment, reduce founder cognitive load, and automate visibility.</div>\n </header>\n\n
+    <section>\n
+        <h2>1) Executive Summary</h2>\n
+        <p>Born Outside needs a clean, lightweight operating system that reduces decision randomness, improves cross-department alignment, forces prioritization (Eisenhower matrix), centralizes projects/knowledge, and automates daily/weekly visibility so
+            the founder is no longer the “memory + reminder engine.”</p>\n
+        <p>This proposal delivers a single-source-of-truth Notion workspace paired with Zapier/Make automations to produce frictionless visibility (daily founder email, weekly company digest), decision governance (Decision Required loop), overdue accountability,
+            and Big Bet review reminders.</p>\n </section>\n\n
+    <section>\n
+        <h2>2) Core Problems We’re Solving</h2>\n
+        <ul>\n
+            <li><strong>Random prioritization + reactive execution</strong> — Eisenhower logic forces clarity and focus.</li>\n
+            <li><strong>Department misalignment</strong> — one system tying Tasks → Projects → Big Bets → North Star.</li>\n
+            <li><strong>Founder cognitive overload</strong> — private cockpit + automated digests and reminders.</li>\n
+            <li><strong>Decisions get reversed emotionally</strong> — Decision Log acts as durable “company memory.”</li>\n
+            <li><strong>Visibility is manual</strong> — automated daily/weekly reporting pulls directly from Notion.</li>\n </ul>\n </section>\n\n
+    <section>\n
+        <h2>3) Solution Overview (What We'll Build)</h2>\n\n
+        <h3>A) Company Workspace (Shared)</h3>\n
+        <ul>\n
+            <li>North Star Page (pinned) with Annual & Quarterly Objectives, Top 5 Priorities, Guiding Principles.</li>\n
+            <li>Linked Decision Log + Big Bets Tracker; clean executive view.</li>\n </ul>\n\n
+        <h3>B) Departments & Workstreams</h3>\n
+        <p>Sections/pages for Wholesale/Commercial, Brand & Marketing, Product, Finance, Operations, Other. Each contains filtered views for Projects, Tasks, Owners, Deadlines, and Status tracking.</p>\n\n
+        <h3>C) Master Tasks Database (Single Source of Truth)</h3>\n
+        <ul>\n
+            <li>Single tasks database with fields: Task Name, Department, Related Project (relation), Owner, Status (To Do / Doing / Waiting / Done), Deadline, Importance, Urgency, Eisenhower Quadrant (auto-calculated), Notes.</li>\n
+            <li>Views: By Department, By Owner, By Quadrant, This Week, Overdue.</li>\n </ul>\n\n
+        <h3>D) Weekly + Monthly Dashboards</h3>\n
+        <ul>\n
+            <li>Weekly Company Dashboard: tasks due this week, high-importance tasks, overdue tasks, grouped by department.</li>\n
+            <li>Monthly Overview: major project deadlines, strategic milestones, Big Bets progress & review dates.</li>\n </ul>\n\n
+        <h3>Decision Log & Big Bets</h3>\n
+        <ul>\n
+            <li>Decision Log database to capture decisions, owners, reasoning, review dates, and outcomes.</li>\n
+            <li>Big Bets tracker with time horizon, milestones, linked projects, and review reminders.</li>\n </ul>\n\n
+        <h3>Founder Private Dashboard (Restricted)</h3>\n
+        <ul>\n
+            <li>Founder cockpit: Personal Eisenhower Matrix, Under Radar tracker (follow-ups), Founder Weekly View, and an Evening Steering Ritual template.</li>\n </ul>\n\n
+        <h3>Automations (Zapier / Make)</h3>\n
+        <ul>\n
+            <li>Daily Founder Email (Mon–Fri): tasks due today, high-importance tasks, follow-ups due.</li>\n
+            <li>Weekly Company Email (Sunday evenings): tasks due that week, grouped by department, owners + deadlines, high-importance + overdue items.</li>\n
+            <li>Spend Proposal Workflow: auto-tag Decision Required, notify stakeholders, include in weekly digest until closed.</li>\n
+            <li>Overdue task notifications and Big Bet review reminders.</li>\n </ul>\n </section>\n\n
+    <section>\n
+        <h2>4) Implementation Plan (Phases & Deliverables)</h2>\n\n
+        <h3>Phase 1 — Foundation & Architecture (Setup/Structuring)</h3>\n
+        <ul>\n
+            <li>Deliverables: master databases (Tasks, Projects, Decisions, Big Bets), department structure, owner assignments, Eisenhower formulas and core filtered views.</li>\n
+            <li>Estimated timeframe: Week 1–2 (depending on access & speed of feedback).</li>\n </ul>\n\n
+        <h3>Phase 2 — Dashboards & Templates (Dashboards & Templates)</h3>\n
+        <ul>\n
+            <li>Deliverables: North Star page, Weekly Company Dashboard, Monthly Overview, Founder private cockpit, ritual templates and reusable page templates.</li>\n
+            <li>Estimated timeframe: Week 2–3.</li>\n </ul>\n\n
+        <h3>Phase 3 — Automations Buildout (Automation/Integration)</h3>\n
+        <ul>\n
+            <li>Deliverables: daily founder emails, weekly company digest, spend proposal workflow, overdue alerts, Big Bet review reminders, and a small set of scaling-focused automations as agreed.</li>\n
+            <li>Estimated timeframe: Week 3–4.</li>\n </ul>\n\n
+        <h3>Phase 4 — QA, Polish, Handover (Testing/QA/UAT/docs & Training/Handoff)</h3>\n
+        <ul>\n
+            <li>Deliverables: testing across common use cases and edge cases, permissions review, short SOPs, walkthrough call (recording available), and training/handoff to owners.</li>\n
+            <li>Estimated timeframe: Week 4 (final polish and handoff).</li>\n </ul>\n </section>\n\n
+    <section>\n
+        <h2>5) Milestones & Costs</h2>\n\n
+        <h3>Deliverables</h3>\n
+        <ul>\n
+            <li>Configured Notion workspace: master databases, relations, templates, dashboards, and founder private cockpit.</li>\n
+            <li>Configured automations: daily founder email, weekly digest, spend proposal workflow, overdue notifications, Big Bet reminders.</li>\n
+            <li>SOPs and a recorded walkthrough demonstrating workflows and admin tasks.</li>\n
+            <li>Two rounds of revisions and final handoff with training.</li>\n </ul>\n\n
+        <h3>Deadline / Timeline Commitments</h3>\n
+        <ul>\n
+            <li>Kickoff & access collection within 3 business days of signed agreement and initial deposit.</li>\n
+            <li>Phase 1 complete within 7–10 business days of kickoff (assuming timely access & feedback).</li>\n
+            <li>Phase 2 & 3 completed over the following 10–14 business days; Phase 4 handoff within 3–5 business days after QA.</li>\n
+            <li>Total typical timeline: ~3–5 weeks depending on feedback speed and access.</li>\n </ul>\n\n
+        <h3>Pricing (Rate: $20/hour)</h3>\n
+        <table>\n
+            <thead>\n
+                <tr>\n
+                    <th>Phase</th>\n
+                    <th>Estimated Hours</th>\n
+                    <th>Rate</th>\n
+                    <th>Estimated Cost</th>\n </tr>\n </thead>\n
+            <tbody>\n
+                <tr>\n
+                    <td>Phase 1 — Setup / Structuring (Architecture & Databases)</td>\n
+                    <td>24</td>\n
+                    <td>$20/hr</td>\n
+                    <td>$480</td>\n </tr>\n
+                <tr>\n
+                    <td>Phase 2 — Dashboards & Templates</td>\n
+                    <td>18</td>\n
+                    <td>$20/hr</td>\n
+                    <td>$360</td>\n </tr>\n
+                <tr>\n
+                    <td>Phase 3 — Automations / Integrations</td>\n
+                    <td>20</td>\n
+                    <td>$20/hr</td>\n
+                    <td>$400</td>\n </tr>\n
+                <tr>\n
+                    <td>Phase 4 — Testing, QA, Documentation & Handoff (incl. training)</td>\n
+                    <td>10</td>\n
+                    <td>$20/hr</td>\n
+                    <td>$200</td>\n </tr>\n
+                <tr>\n
+                    <th>Total</th>\n
+                    <th>72</th>\n
+                    <th></th>\n
+                    <th>$1,440</th>\n </tr>\n </tbody>\n </table>\n\n
+        <p class=\ "note\"><strong>Notes on estimate:</strong> Hours are distributed to align with the project's scope. No single phase exceeds 30 hours. If you prefer a smaller, leaner delivery consistent with the previously discussed 26–44 hour range, we can scope and
+            prioritize a core subset (sample: essential databases + 1 digest + founder cockpit) and I will provide a revised estimate and phased pricing.</p>\n </section>\n\n
+    <section>\n
+        <h2>6) Scope of Work</h2>\n\n
+        <h3>Included in Service</h3>\n
+        <ul>\n
+            <li>Design and build of Notion databases, pages, relations, and core views.</li>\n
+            <li>Automation setup in Zapier or Make for the listed digests and notifications (provider to configure flows; client to ensure API access/credentials).</li>\n
+            <li>Basic data mapping and migration guidance for current tasks/projects (bulk import assistance where feasible).</li>\n
+            <li>Two rounds of revisions (one mid-build checkpoint + one post-build polish).</li>\n
+            <li>One recorded walkthrough meeting (up to 60 minutes) and written SOPs for admin tasks.</li>\n </ul>\n\n
+        <h3>Not Included in Service</h3>\n
+        <ul>\n
+            <li>Ongoing retainer or post-handoff maintenance beyond the included training period (available separately).</li>\n
+            <li>Costs for third-party paid apps, Zapier/Make paid plan fees, or new paid Notion features (client to cover any necessary subscription costs).</li>\n
+            <li>Custom API development or integrations beyond the scope of standard Zapier/Make capabilities.</li>\n
+            <li>Extensive data cleanup or restructuring of existing Notion content beyond the initial setup phase (client to handle pre-build data prep).</li>\n </ul>\n </section>\n\n
+    <footer>\n
+        <p>Thank you for considering this proposal. I’m excited about the opportunity to work with Born Outside and help build a system that drives clarity, alignment, and focus. Please let me know if you have any questions or would like to discuss adjustments
+            to the scope or timeline.</p>\n
+        <p>Best regards,<br />Zain Abbas</p>\n </footer>\n
+</body>\n
+
+</html>

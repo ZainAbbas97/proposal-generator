@@ -1,43 +1,53 @@
 'use client';
 
-import { useState } from 'react';
-import type { HTMLAttributes, ReactNode } from 'react';
+import * as React from 'react';
+import * as AccordionPrimitive from '@radix-ui/react-accordion';
+import { ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
-type AccordionItemData = {
-  value: string;
-  title: string;
-  content: ReactNode;
-};
+const Accordion = AccordionPrimitive.Root;
 
-type AccordionProps = HTMLAttributes<HTMLDivElement> & {
-  items: AccordionItemData[];
-};
+const AccordionItem = React.forwardRef<
+  React.ElementRef<typeof AccordionPrimitive.Item>,
+  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
+>(({ className, ...props }, ref) => (
+  <AccordionPrimitive.Item ref={ref} className={cn('border-b border-white/10', className)} {...props} />
+));
+AccordionItem.displayName = 'AccordionItem';
 
-export function Accordion({ className, items, ...props }: AccordionProps): JSX.Element {
-  const [open, setOpen] = useState<string | null>(items[0]?.value ?? null);
+const AccordionTrigger = React.forwardRef<
+  React.ElementRef<typeof AccordionPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
+>(({ className, children, ...props }, ref) => (
+  <AccordionPrimitive.Header className="flex">
+    <AccordionPrimitive.Trigger
+      ref={ref}
+      className={cn(
+        'flex flex-1 items-center justify-between py-4 text-left text-sm font-medium text-zinc-200 transition-all hover:text-zinc-100 [&[data-state=open]>svg]:rotate-180',
+        className
+      )}
+      {...props}
+    >
+      {children}
+      <ChevronDown className="h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200" />
+    </AccordionPrimitive.Trigger>
+  </AccordionPrimitive.Header>
+));
+AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;
 
-  return (
-    <div className={cn('ui-accordion', className)} {...props}>
-      {items.map((item) => {
-        const expanded = open === item.value;
+const AccordionContent = React.forwardRef<
+  React.ElementRef<typeof AccordionPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
+>(({ className, children, ...props }, ref) => (
+  <AccordionPrimitive.Content
+    ref={ref}
+    className="overflow-hidden text-sm data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+    {...props}
+  >
+    <div className={cn('pb-4 text-zinc-300', className)}>{children}</div>
+  </AccordionPrimitive.Content>
+));
+AccordionContent.displayName = AccordionPrimitive.Content.displayName;
 
-        return (
-          <section key={item.value} className="ui-accordion__item">
-            <button
-              type="button"
-              className="ui-accordion__trigger"
-              onClick={() => setOpen(expanded ? null : item.value)}
-              aria-expanded={expanded}
-            >
-              <span>{item.title}</span>
-              <span>{expanded ? '−' : '+'}</span>
-            </button>
-            {expanded && <div className="ui-accordion__content">{item.content}</div>}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
+export { Accordion, AccordionContent, AccordionItem, AccordionTrigger };

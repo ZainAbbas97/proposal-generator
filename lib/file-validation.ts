@@ -1,5 +1,16 @@
 import { FILE_LIMITS } from '@/lib/constants';
 
+function getFilesFromFormData(formData: FormData): File[] {
+  const files: File[] = [];
+  for (const [, entry] of formData.entries()) {
+    if (typeof entry !== 'string') {
+      files.push(entry);
+    }
+  }
+
+  return files;
+}
+
 export function validateFiles(files: File[]): string[] {
   const errors: string[] = [];
 
@@ -28,9 +39,7 @@ export function validateFiles(files: File[]): string[] {
 }
 
 export function validateFilesFromFormData(formData: FormData): string[] {
-  const files = formData
-    .getAll('files')
-    .filter((entry): entry is File => typeof entry !== 'string');
+  const files = getFilesFromFormData(formData);
 
   const errors: string[] = [];
 

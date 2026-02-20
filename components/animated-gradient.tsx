@@ -1,4 +1,4 @@
-export function AnimatedGradient(): JSX.Element {
+export function AnimatedGradient() {
   return (
     <>
       <div className="gradient-layer gradient-layer--base" aria-hidden />

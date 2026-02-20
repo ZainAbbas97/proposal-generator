@@ -1,0 +1,186 @@
+{
+  "name": "Recent Proposals (Notion -> API)",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Webhook - Recent Proposals",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1260,
+        240
+      ],
+      "webhookId": "recent-proposals-webhook",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "proposals/recent",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "2",
+      "name": "Code - Normalize Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1020,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const incoming = $input.item.json || {};\nconst query = (incoming.query && typeof incoming.query === 'object') ? incoming.query : {};\nconst rawLimit = Number(query.limit ?? incoming.limit ?? 20);\nconst limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 20) : 20;\nconst notionDbId = String($env.NOTION_PROPOSALS_DB_ID || '').trim();\n\nif (!notionDbId) {\n  return [{\n    json: {\n      error: {\n        code: 'NOTION_DB_NOT_CONFIGURED',\n        message: 'NOTION_PROPOSALS_DB_ID is not configured.'\n      },\n      limit\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    limit,\n    notionDbId\n  }\n}];"
+      }
+    },
+    {
+      "id": "3",
+      "name": "IF - Request Error",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -780,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.error ? $json.error.code : ''}}",
+              "operation": "notEmpty"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "4",
+      "name": "Code - Return Request Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -540,
+        120
+      ],
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    items: [],\n    limit: Number($json.limit || 20),\n    warning: $json.error?.message || 'Request validation failed.'\n  }\n}];"
+      }
+    },
+    {
+      "id": "5",
+      "name": "HTTP - Query Notion Recent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -540,
+        360
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "={{\"https://api.notion.com/v1/databases/\" + $json.notionDbId + \"/query\"}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{\"Bearer \" + $env.NOTION_API_KEY}}"
+            },
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={{ { page_size: Number($json.limit || 20), sorts: [{ timestamp: \"created_time\", direction: \"descending\" }] } }}"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Code - Build Recent Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        360
+      ],
+      "parameters": {
+        "jsCode": "const context = $items('Code - Normalize Request')[0]?.json || {};\nconst payload = $json || {};\nconst limit = Number(context.limit || 20);\n\nif (payload.error || payload.object === 'error' || (typeof payload.status === 'number' && payload.status >= 400)) {\n  return [{ json: { items: [], limit } }];\n}\n\nconst results = Array.isArray(payload.results) ? payload.results : [];\n\nconst firstText = (entry) => {\n  if (!entry) return '';\n\n  if (Array.isArray(entry.title)) {\n    const t = entry.title.find((part) => typeof part?.plain_text === 'string' && part.plain_text.trim());\n    if (t?.plain_text) return t.plain_text.trim();\n  }\n\n  if (Array.isArray(entry.rich_text)) {\n    const t = entry.rich_text.find((part) => typeof part?.plain_text === 'string' && part.plain_text.trim());\n    if (t?.plain_text) return t.plain_text.trim();\n  }\n\n  if (typeof entry.name === 'string' && entry.name.trim()) {\n    return entry.name.trim();\n  }\n\n  return '';\n};\n\nconst getProp = (properties, name) => (properties && typeof properties === 'object' ? properties[name] : undefined);\n\nconst getTitle = (properties, name) => firstText(getProp(properties, name));\nconst getRich = (properties, name) => firstText(getProp(properties, name));\n\nconst getSelect = (properties, name) => {\n  const value = getProp(properties, name);\n  return typeof value?.select?.name === 'string' ? value.select.name : '';\n};\n\nconst getMultiSelect = (properties, name) => {\n  const value = getProp(properties, name);\n  if (!Array.isArray(value?.multi_select)) return [];\n  return value.multi_select\n    .map((entry) => (typeof entry?.name === 'string' ? entry.name.trim() : ''))\n    .filter(Boolean);\n};\n\nconst getDate = (properties, name) => {\n  const value = getProp(properties, name);\n  return typeof value?.date?.start === 'string' ? value.date.start : '';\n};\n\nconst getNumber = (properties, name) => {\n  const value = getProp(properties, name);\n  return typeof value?.number === 'number' ? value.number : null;\n};\n\nconst getPdfMeta = (properties) => {\n  if (!properties || typeof properties !== 'object') {\n    return { pdfUrl: null, pdfLabel: null };\n  }\n\n  for (const [propName, prop] of Object.entries(properties)) {\n    if (prop?.type === 'url' && /pdf/i.test(propName) && typeof prop.url === 'string' && prop.url.trim()) {\n      return { pdfUrl: prop.url.trim(), pdfLabel: propName };\n    }\n\n    if (prop?.type === 'files' && Array.isArray(prop.files)) {\n      for (const file of prop.files) {\n        const fileUrl = String(file?.external?.url || file?.file?.url || '').trim();\n        const fileName = String(file?.name || '').trim();\n\n        if (!fileUrl) continue;\n\n        const isPdf = /pdf/i.test(propName) || /\\.pdf$/i.test(fileName);\n        if (isPdf) {\n          return { pdfUrl: fileUrl, pdfLabel: fileName || propName };\n        }\n      }\n    }\n  }\n\n  return { pdfUrl: null, pdfLabel: null };\n};\n\nconst items = results.slice(0, limit).map((page, index) => {\n  const properties = (page && typeof page.properties === 'object') ? page.properties : {};\n  const proposalId = getRich(properties, 'Proposal ID') || String(page.id || ('page-' + (index + 1)));\n  const versionNumber = getNumber(properties, 'Version Number');\n  const version = (typeof versionNumber === 'number' && Number.isFinite(versionNumber) && versionNumber > 0)\n    ? ('v' + Math.trunc(versionNumber))\n    : 'v1';\n  const client = getRich(properties, 'Client') || 'Unknown client';\n  const title = getTitle(properties, 'Name') || (client + ' Proposal');\n  const createdDate = getDate(properties, 'Created Date') || String(page.created_time || new Date().toISOString());\n  const status = getSelect(properties, 'Status') || 'Draft';\n  const toolStack = getMultiSelect(properties, 'Tool Stack');\n  const proposalType = getSelect(properties, 'Proposal Type') || 'Implementation';\n  const notionUrl = String(page.url || '');\n  const pdfMeta = getPdfMeta(properties);\n\n  return {\n    proposalId,\n    version,\n    title,\n    client,\n    createdDate,\n    status,\n    toolStack,\n    proposalType,\n    notionUrl,\n    pdfUrl: pdfMeta.pdfUrl,\n    pdfLabel: pdfMeta.pdfLabel\n  };\n});\n\nreturn [{\n  json: {\n    items,\n    limit\n  }\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook - Recent Proposals": {
+      "main": [
+        [
+          {
+            "node": "Code - Normalize Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Normalize Request": {
+      "main": [
+        [
+          {
+            "node": "IF - Request Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Request Error": {
+      "main": [
+        [
+          {
+            "node": "Code - Return Request Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP - Query Notion Recent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Query Notion Recent": {
+      "main": [
+        [
+          {
+            "node": "Code - Build Recent Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "staticData": null,
+  "tags": null,
+  "triggerCount": null,
+  "versionId": "1",
+  "id": null,
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "proposal-recent-template"
+  }
+}

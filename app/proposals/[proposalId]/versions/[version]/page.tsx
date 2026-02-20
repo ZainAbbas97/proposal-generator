@@ -14,7 +14,7 @@ import type { ProposalStatus, ProposalVersion } from '@/lib/types';
 import { useProposalSettings } from '@/lib/use-proposal-settings';
 import { formatDateTime, toErrorMessage } from '@/lib/utils';
 
-export default function ProposalViewerPage(): JSX.Element {
+export default function ProposalViewerPage() {
   const settings = useProposalSettings();
   const params = useParams<{ proposalId: string; version: string }>();
   const [proposal, setProposal] = useState<ProposalVersion | null>(null);

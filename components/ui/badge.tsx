@@ -1,13 +1,31 @@
-import type { HTMLAttributes } from 'react';
+import * as React from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 
-type BadgeVariant = 'default' | 'muted' | 'success' | 'warning';
+const badgeVariants = cva(
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors',
+  {
+    variants: {
+      variant: {
+        default: 'border-white/20 bg-zinc-900 text-zinc-200',
+        secondary: 'border-violet-500/30 bg-violet-500/10 text-violet-200',
+        outline: 'border-white/20 text-zinc-300',
+        muted: 'border-white/15 bg-zinc-900 text-zinc-400',
+        success: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
+        warning: 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+      }
+    },
+    defaultVariants: {
+      variant: 'default'
+    }
+  }
+);
 
-type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
-  variant?: BadgeVariant;
-};
+export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
 
-export function Badge({ className, variant = 'default', ...props }: BadgeProps): JSX.Element {
-  return <span className={cn('ui-badge', `ui-badge--${variant}`, className)} {...props} />;
+function Badge({ className, variant, ...props }: BadgeProps) {
+  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
+
+export { Badge, badgeVariants };

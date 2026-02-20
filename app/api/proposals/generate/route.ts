@@ -23,12 +23,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return parsed.response;
       }
 
+      // Preserve every multipart field exactly as received.
+      // Supports dynamic file keys (files0/files1/customField) and repeated keys.
+      const upstreamFormData = new FormData();
+      for (const [key, value] of parsed.formData.entries()) {
+        if (typeof value === 'string') {
+          upstreamFormData.append(key, value);
+        } else {
+          upstreamFormData.append(key, value, value.name);
+        }
+      }
+
       return proxyToN8n({
         request,
         headerKey: 'x-n8n-generate-url',
         fallbackUrl: DEFAULT_GENERATE_WEBHOOK_URL,
         method: 'POST',
-        body: parsed.formData
+        body: upstreamFormData
       });
     }
 
@@ -38,7 +49,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return parsedJson.response;
     }
 
-    const transcript = String(parsedJson.value.transcriptNotes || parsedJson.value.transcript || '').trim();
+    const transcript = String(parsedJson.value.transcriptNotes || parsedJson.value.transcript || parsedJson.value.prompt || '').trim();
     if (transcript.length < 20 || transcript.length > 30000) {
       return errorResponse('INVALID_TRANSCRIPT', 'Transcript / Notes must be between 20 and 30,000 characters.', 422);
     }

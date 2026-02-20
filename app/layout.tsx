@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 
-import { AppFrame } from '@/components/app-frame';
+import { Toaster } from '@/components/ui/sonner';
 
 import './globals.css';
 
@@ -17,18 +17,19 @@ const spaceGrotesk = Space_Grotesk({
 
 export const metadata: Metadata = {
   title: 'Avian Internal Proposal Generator',
-  description: 'Internal frontend for generating, versioning, and viewing proposals via n8n + Notion.'
+  description: 'Quick proposal creation workspace.'
 };
 
 export default function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
-}>): JSX.Element {
+}>) {
   return (
-    <html lang="en">
-      <body className={`${inter.variable} ${spaceGrotesk.variable}`}>
-        <AppFrame>{children}</AppFrame>
+    <html lang="en" className="dark">
+      <body className={`${inter.variable} ${spaceGrotesk.variable} font-sans`}>
+        {children}
+        <Toaster position="top-right" />
       </body>
     </html>
   );

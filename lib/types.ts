@@ -12,6 +12,8 @@ export type ProposalSummary = {
   toolStack: string[];
   proposalType: string;
   notionUrl: string;
+  pdfUrl?: string | null;
+  pdfLabel?: string | null;
 };
 
 export type ProposalVersion = {

@@ -25,7 +25,7 @@ export function Dialog({
   onConfirm,
   onOpenChange,
   children
-}: DialogProps): JSX.Element | null {
+}: DialogProps) {
   if (!open) {
     return null;
   }

@@ -50,6 +50,8 @@ export const FILE_LIMITS = {
   maxEachBytes: 10 * 1024 * 1024,
   maxTotalBytes: 30 * 1024 * 1024,
   allowedMimeTypes: [
+    'image/png',
+    'text/plain',
     'application/pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

@@ -86,12 +86,31 @@ export async function proxyToN8n(options: ProxyOptions): Promise<NextResponse> {
   }
 
   const contentType = upstream.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    const payload = (await upstream.json()) as JsonValue;
-    return NextResponse.json(payload, { status: upstream.status });
+  const textBody = await upstream.text();
+  const trimmed = textBody.trim();
+
+  if (!trimmed) {
+    return errorResponse(
+      'UPSTREAM_EMPTY_RESPONSE',
+      'n8n webhook returned an empty response body. Ensure the workflow ends with a JSON response.',
+      upstream.ok ? 502 : upstream.status
+    );
   }
 
-  return new NextResponse(await upstream.text(), { status: upstream.status });
+  if (contentType.includes('application/json')) {
+    try {
+      const payload = JSON.parse(trimmed) as JsonValue;
+      return NextResponse.json(payload, { status: upstream.status });
+    } catch {
+      return errorResponse(
+        'UPSTREAM_INVALID_JSON',
+        'n8n webhook returned invalid JSON.',
+        upstream.ok ? 502 : upstream.status
+      );
+    }
+  }
+
+  return new NextResponse(textBody, { status: upstream.status });
 }
 
 export async function parseAndValidateGenerateFormData(request: NextRequest): Promise<
@@ -106,7 +125,7 @@ export async function parseAndValidateGenerateFormData(request: NextRequest): Pr
 > {
   const formData = await request.formData();
 
-  const transcript = String(formData.get('transcriptNotes') || '').trim();
+  const transcript = String(formData.get('transcriptNotes') || formData.get('transcript') || formData.get('prompt') || '').trim();
   if (transcript.length < 20 || transcript.length > 30000) {
     return {
       ok: false,
@@ -114,7 +133,12 @@ export async function parseAndValidateGenerateFormData(request: NextRequest): Pr
     };
   }
 
-  const files = formData.getAll('files').filter((entry): entry is File => typeof entry !== 'string');
+  const files: File[] = [];
+  for (const [, entry] of formData.entries()) {
+    if (typeof entry !== 'string') {
+      files.push(entry);
+    }
+  }
   if (files.length > FILE_LIMITS.maxFiles) {
     return {
       ok: false,

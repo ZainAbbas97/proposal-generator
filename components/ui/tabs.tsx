@@ -20,7 +20,7 @@ type TabsProps = {
   children: ReactNode;
 };
 
-export function Tabs({ defaultValue, value: controlled, onValueChange, className, children }: TabsProps): JSX.Element {
+export function Tabs({ defaultValue, value: controlled, onValueChange, className, children }: TabsProps) {
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const value = controlled ?? uncontrolled;
 
@@ -44,7 +44,7 @@ export function Tabs({ defaultValue, value: controlled, onValueChange, className
   );
 }
 
-export function TabsList({ className, ...props }: HTMLAttributes<HTMLDivElement>): JSX.Element {
+export function TabsList({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('ui-tabs__list', className)} role="tablist" {...props} />;
 }
 
@@ -52,7 +52,7 @@ type TabsTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   value: string;
 };
 
-export function TabsTrigger({ className, value, children, ...props }: TabsTriggerProps): JSX.Element {
+export function TabsTrigger({ className, value, children, ...props }: TabsTriggerProps) {
   const context = useContext(TabsContext);
 
   if (!context) {
@@ -79,7 +79,7 @@ type TabsContentProps = HTMLAttributes<HTMLDivElement> & {
   value: string;
 };
 
-export function TabsContent({ className, value, ...props }: TabsContentProps): JSX.Element | null {
+export function TabsContent({ className, value, ...props }: TabsContentProps) {
   const context = useContext(TabsContext);
 
   if (!context) {
